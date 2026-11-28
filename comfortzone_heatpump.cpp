@@ -1058,7 +1058,7 @@ bool comfortzone_heatpump::set_sensor_offset(uint16_t sensor_num, float temp_off
 					return false;
 	}
 
-	if((temp_offset < -10.0) || (temp_offset > 10.0))
+	if(!std::isfinite(temp_offset) || (temp_offset < -10.0) || (temp_offset > 10.0))
 	{
 		RETURN_MESSAGE("Invalid value, must be between -10.0 and 10.0");
 		return false;
@@ -1072,7 +1072,7 @@ bool comfortzone_heatpump::set_sensor_offset(uint16_t sensor_num, float temp_off
 		return false;
 	}
 
-	int_temp_offset = (int)(temp_offset * 10.0);
+	int_temp_offset = sensor_offset_tenths(temp_offset);
 
 	czcraft::craft_w_small_cmd(this, &cmd, kr->reg_num, int_temp_offset);
 	czcraft::craft_w_reply(this, &expected_reply, kr->reg_num, int_temp_offset);

@@ -48,7 +48,7 @@ class comfortzone_heatpump
 
 	// Non-blocking writes: accepted is not acknowledged. Call process() and
 	// poll_write() from the main loop, then inspect write_result().
-	enum class WriteKind { ROOM_TEMPERATURE, HOT_WATER_TEMPERATURE, SENSOR_OFFSET, FIREPLACE, FAN_SPEED, EXTRA_HOT_WATER, HEATING_CURVE, HOUR, MINUTE, HOT_WATER_PRIORITY };
+	enum class WriteKind { ROOM_TEMPERATURE, HOT_WATER_TEMPERATURE, SENSOR_OFFSET, FIREPLACE, FAN_SPEED, EXTRA_HOT_WATER, HEATING_CURVE, HOUR, MINUTE, HOT_WATER_PRIORITY, HOLIDAY_DAYS };
 	enum class WriteResult { IDLE, WAITING_FOR_BUS, WAITING_FOR_REPLY, SUCCESS, FAILED };
 	bool begin_write(WriteKind kind, float value, uint16_t sensor = 0);
 	void poll_write();
@@ -108,6 +108,8 @@ class comfortzone_heatpump
 	bool set_filter_interval(uint16_t days, int timeout = 5);			// filter change interval in days (protocol 2.50 only)
 	bool set_heating_curve(float curve, int timeout = 5);				// heating curve: 170 integer 1..10; 250 0.0..25.5 in steps of 0.1
 
+	// Wire representation of a validated sensor calibration (-10..10 °C).
+	static int8_t sensor_offset_tenths(float offset) { return static_cast<int8_t>(offset * 10.0); }
 	bool set_sensor_offset(uint16_t sensor_num, float temp_offset, int timeout = 5);	// sensor: [0:7], offset in °C (-10.0° -> 10.0°)
 
 	// when debug mode is enabled, functions may return messages
