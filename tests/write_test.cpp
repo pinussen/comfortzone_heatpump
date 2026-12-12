@@ -20,6 +20,7 @@ int main(int argc, char **argv) {
   v170_test::test_events();
   v170_test::test_invalid_events();
   v170_test::test_alarm_stop();
+  v170_test::test_journal_recheck();
   v170_test::test_diagnostics();
 #ifdef TEST_ESPHOME_PROBE
   {

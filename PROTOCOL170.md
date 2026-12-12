@@ -391,8 +391,16 @@ accepts CRC-checked reads from one pump to one recipient at 0d15, 0dc7, 0e79
 in order within 2 s. The first two blocks are 178 bytes each. Only the first
 66 bytes of the last block (66 or 178 bytes) belong to the journal. Records
 12 and 25 cross block boundaries. Two identical complete reads within 180 s
-are required before publication. Partial reads never refresh the age. History
-remains readable when stale. Call `events_fresh()` for the live indication.
+are required before publication. History remains readable when stale. Call
+`events_fresh()` for the live indication.
+
+A single partial reply cannot refresh the log. When a confirmed journal
+is still fresh, the same reader can also verify an **unchanged** log across
+polls. The first block, both remaining blocks in either order and another
+first block must match the confirmed bytes within 60 seconds. This checks
+all 422 bytes and brackets the comparison with the ring index. A change of
+reader, a different byte or expiry disables this path until two complete
+matching reads are available again. New records always require the latter.
 
 | Kind and type (hex) | Interpretation on the observed EX50 |
 | --- | --- |

@@ -154,6 +154,46 @@ inline void test_invalid_events() {
     assert(log.count() == 1 && log.last_alarm()->code == 2 && !log.newest(1));
 }
 
+inline void test_journal_recheck() {
+    using Log = ComfortzoneEvents170;
+    for (unsigned scenario = 0; scenario < 11; ++scenario) {
+        Fixture f;
+        f.ring[0] = 4;
+        f.set(3, 1, 0x02);
+        test_millis = 0xffffffffu - 143000u;
+        if (scenario != 10) { f.round(); f.round(); }
+        const uint32_t previous = test_millis;
+        test_millis += scenario == 8 ? 100000 : scenario == 9 ? 180001 : 135000;
+        f.send(f.part(0));
+        test_millis += 9000;
+        // Different polls. A single three-response read never occurs.
+        auto tail = f.part(2, true);
+        if (scenario == 3) { tail[21+2] ^= 1; crc(tail); }
+        if (scenario == 4) { tail[0] ^= 1; crc(tail); }
+        if (scenario == 5) tail.back() ^= 1;
+        if (scenario != 2) f.send(tail);
+        test_millis += 9000;
+        auto mid = f.part(1);
+        if (scenario == 6) { mid[21+177] ^= 1; crc(mid); }
+        if (scenario != 1) f.send(mid);
+        test_millis += scenario == 8 ? 45000 : 9000;
+        if (scenario == 7) f.set(3, 1, 1);
+        f.send(f.part(0));
+        // Even when every byte matches the known image, a different
+        // destination, incomplete read or expiry cannot extend its age.
+        if (scenario != 9) test_millis = previous + Log::MAX_AGE_MS + 1;
+        assert(f.hp.events_fresh() == (scenario == 0));
+        if (scenario == 10) assert(!f.hp.events_170().count());
+        else assert(f.hp.events_170().last_alarm()->code == 2);
+        if (scenario == 7) {
+            f.round();
+            assert(!f.hp.events_fresh());
+            f.round();
+            assert(f.hp.events_fresh() && f.hp.events_170().last_alarm()->code == 1);
+        }
+    }
+}
+
 inline void test_alarm_stop() {
     Fixture f;
     f.ring[0] = 1;
