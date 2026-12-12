@@ -791,6 +791,66 @@
       }
     },
     {
+      "id": "compressor_off_timer",
+      "bank": 1,
+      "address": "0323",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "compressor_off_timer",
+      "offline_name": "compressor_off_timer_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Counts down from 300 s after compressor stop. Can run concurrently with the start interval timer."
+      },
+      "raw_bounds": [
+        0,
+        3600
+      ]
+    },
+    {
+      "id": "compressor_start_timer",
+      "bank": 1,
+      "address": "0327",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "compressor_start_timer",
+      "offline_name": "compressor_start_timer_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Counts down from 900 s after compressor start, including while subsequently stopped."
+      },
+      "raw_bounds": [
+        0,
+        3600
+      ]
+    },
+    {
+      "id": "compressor_run_timer",
+      "bank": 1,
+      "address": "032f",
+      "type": "i16",
+      "divisor": 1,
+      "unit": "s",
+      "access": "read",
+      "binding": "compressor_run_timer",
+      "offline_name": "compressor_run_timer_s",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Returns to 3000 s when stopped. Often zero at ramp-down for defrost, but not a time-to-defrost prediction."
+      },
+      "raw_bounds": [
+        0,
+        3600
+      ]
+    },
+    {
       "id": "expansion_valve_calculated_setting",
       "bank": 1,
       "address": "033d",

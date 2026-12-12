@@ -88,6 +88,9 @@ typedef struct
 	Subscribable<int16_t> heating_frequency_request;   // Hz * 10
 	Subscribable<int16_t> hot_water_frequency_request; // Hz * 10
 	Subscribable<int16_t> compressor_frequency_request; // Hz * 10
+	Subscribable<int16_t> compressor_off_timer;        // seconds, resets on stop
+	Subscribable<int16_t> compressor_start_timer;      // seconds, resets on start
+	Subscribable<int16_t> compressor_run_timer;        // seconds, observed 3000 down to 0
 #endif
 	Subscribable<uint16_t> pending_alarm_mask;
 	Subscribable<uint16_t> acknowledged_alarm_mask;

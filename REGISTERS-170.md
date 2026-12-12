@@ -50,6 +50,9 @@ integer units and sentinels; presentation divides by the stated divisor.
 | 01:0315 | heatpump_current_add_power | u16 | 1 | W | type range | capture |
 | 01:0319 | heatpump_current_total_power | u16 | 1 | W | type range | inherited |
 | 01:0321 | heatpump_current_compressor_input_power | u16 | 1 | W | type range | inherited |
+| 01:0323 | compressor_off_timer | i16 | 1 | s | [0, 3600] | capture |
+| 01:0327 | compressor_start_timer | i16 | 1 | s | [0, 3600] | capture |
+| 01:032f | compressor_run_timer | i16 | 1 | s | [0, 3600] | capture |
 | 01:033d | expansion_valve_calculated_setting | i16 | 10 | K | [0, 800] | capture |
 | 01:0341 | expansion_valve_temperature_difference | i16 | 10 | K | [-900, 1200] | capture |
 | 05:002c | compressor_energy | u32 | 100 | kWh | type range | inherited |

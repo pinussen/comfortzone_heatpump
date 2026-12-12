@@ -25,7 +25,7 @@ current CRC-valid reply from the configured pump are published. No partial-field
 cache is used. `Subscribable::has_value()` distinguishes missing from zero.
 Unverified mode bits are not borrowed from another protocol version.
 
-The 49 ordinary scalar fields are defined in `registers_v170.json`.
+The 52 ordinary scalar fields are defined in `registers_v170.json`.
 `python3 tools/generate_registers.py` validates the schema and generates
 `comfortzone_registers_v170.h` and [REGISTERS-170.md](REGISTERS-170.md).
 Use `--check` to detect stale generated files. CI also checks the schema.
@@ -395,15 +395,37 @@ remains readable when stale. Call `events_fresh()` for the live indication.
 
 On the observed Out & In installation, 01:01f3 equals the curve contribution
 plus signed 01:01f9. The latter matched twice the difference between selected
-and sensed room temperature, limited above at +10 K, in 141,104 replies.
+and sensed room temperature, limited above at +10 K, in 133,382 replies.
 The lower limit is unknown. `flow_before_room_correction` is their difference
 when both valid fields occur together. Other settings and modes may differ.
 
 01:02b4 is the selected hot-water target. The two countdowns at 02b8/02ba
 can overlap and do not predict the completion time. 02c3 is fan duty. The
 02d5/02d7/02d9 requests can persist at zero actual frequency. The 02cb–02d1
-refrigerant values follow the older protocol layout. In 158,711 replies
+refrigerant values follow the older protocol layout. In 150,087 replies
 02d1 equalled floor(10 × 02cd / 02cf). Treat the inferred pressures as pump
 estimates. Sensor hardware and absolute calibration are unverified. The
 expansion-valve differential at 0341 tracks TE4 minus TE5. The 033d target
 interpretation relies on the older layout. These fields enable no new writes.
+
+### EX50 flags and timers
+
+These are observations from one installation. Treat each flag as unavailable
+unless its corresponding `*_known` field is true. The raw status, outputs and
+power expire separately after 45 seconds.
+
+* 01:0018 bits 02 and 04 track requests for space heating and hot water.
+  They can both be set, including during defrost. Do not assign power by them.
+  01:0017 bit 10 follows a cold weather threshold near freezing with hysteresis.
+* 01:0013 bit 04 follows the day schedule. 01:0016 bit 20 mirrors boost.
+  Bit 80 coincided with the first ten minutes of two scheduled weekly boosts.
+  It cannot confirm a completed hot water cycle or a particular temperature.
+* 01:0145 is an output word. The EX50 heater mask is the low byte AND 1E.
+  For the observed 6 kW configuration, `ex50_stage_watts(mask)` matched
+  01:0315 on 117,284 pairs less than two seconds apart, including 5,070
+  nonzero pairs. It returns -1 for unseen masks. Use 01:0315 for metering.
+* 01:0323 counts down from 300 s after a stop. 01:0327 counts down from
+  900 s after a start. In 511 closely sampled starts the previous values
+  allowed both to reach zero. Other conditions can still delay a start.
+  The 3000 s run timer at 01:032f is experimental. It does not establish
+  the time until defrost.

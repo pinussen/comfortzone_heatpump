@@ -39,5 +39,40 @@ inline void test_diagnostics() {
     assert(s.fan_speed_duty == 0);
     f.send(reply(1, 0x2cd, {0xff,0xff,0,0,7}));
     assert(s.condensing_pressure == 235 && s.evaporator_pressure == 72 && s.pressure_ratio == 32);
+    f.send(reply(1, 0x323, {44,1,0,0,132,3,0,0,0,0,0,0,184,11}));
+    assert(s.compressor_off_timer == 300 && s.compressor_start_timer == 900 && s.compressor_run_timer == 3000);
+    f.send(reply(1, 0x323, {0xff,0xff,0,0,0}));
+    assert(s.compressor_off_timer == 300 && s.compressor_start_timer == 900);
+    f.send(reply(1, 0x323, {0,0}));
+    assert(s.compressor_off_timer == 0);
+    auto state = [&]() { return f.hp.operating_170(); };
+    assert(!state().stage_mask_known);
+    for (unsigned i = 0; i <= 12; ++i) {
+        byte mask = i < 8 ? i * 2 : (i + 3) * 2;
+        f.send(reply(1, 0x145, {byte(mask | 0x21), 0x31}));
+        assert(state().stage_mask_known && state().heater_stage_mask == mask);
+        assert(ComfortzoneOperating170::ex50_stage_watts(mask) == int(i * 500));
+    }
+    assert(ComfortzoneOperating170::ex50_stage_watts(0x12) < 0);
+    f.send(reply(1, 0x145, {0xff,0xff}));
+    assert(!state().stage_mask_known);
+    f.send(reply(1, 0x144, {0,0x04,0x30,0x04,0x30}));
+    assert(state().stage_mask_known && state().heater_stage_mask == 4);
+    f.send(reply(1, 0x13, {0x44,0,0,0,0x38,0x2a,0,0,0x10}));
+    assert(state().day_period_known && state().day_period && state().cold_weather);
+    assert(state().demand_known && state().heating_demand && !state().water_demand);
+    assert(state().scheduled_start_known && !state().scheduled_start);
+    f.send(reply(1, 0x13, {0x40,0,0,0xa0,0x2b,0x2e,0,0,0x10}));
+    assert(state().scheduled_start_known && state().scheduled_start);
+    assert(!state().day_period && !state().cold_weather && state().heating_demand && state().water_demand);
+    f.send(reply(1, 0x13, {0x40,0,0,0x20,0x23,0x0e,0,0,0x10}));
+    assert(state().scheduled_start_known && !state().scheduled_start && s.extra_hot_water_setting);
+    f.send(reply(1, 0x13, {0x40,0,0,0xa0,0x28,0x2c,0,0,0x10}));
+    assert(!state().scheduled_start_known);
+    f.send(reply(1, 0x17, {0x28,0x2c,0,0,0x10}));
+    assert(!state().scheduled_start_known && !state().day_period_known);
+    assert(state().demand_known && !state().heating_demand && state().water_demand);
+    test_millis += ComfortzoneOperating170::MAX_AGE_MS + 1;
+    assert(!state().stage_mask_known && !state().demand_known);
 }
 } // namespace v170_test

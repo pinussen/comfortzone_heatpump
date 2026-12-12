@@ -70,7 +70,8 @@ bool czdec::decode_v170_ranges(comfortzone_heatpump *hp, CZ_PACKET_HEADER *frame
             s.extra_hot_water_setting = (get_uint16(flags) & 1) != 0;
             hp->extra_water_read_time_ = now;
         }
-        if (const auto status = r.at(0x17, 5)) hp->operating_170_.status(status, now, fireplace_flags);
+        if (const auto status = r.at(0x17, 5)) hp->operating_170_.status(status, now, r.at(0x13, 4));
+        if (const auto outputs = r.at(0x145, 2)) hp->operating_170_.outputs(get_uint16(outputs), now);
         // Both must have passed the schema bounds in this exact reply.
         if (got_flow && got_correction)
             s.flow_before_room_correction = s.calculated_flow_set - s.flow_room_correction;

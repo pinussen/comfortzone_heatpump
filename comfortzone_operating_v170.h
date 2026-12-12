@@ -21,6 +21,11 @@ public:
         COMFORTZONE_COMPRESSOR_ACTIVITY activity = CZCMP_UNKNOWN;
         bool production_known = false;
         bool defrost_known = false, defrost = false;
+        bool demand_known = false, heating_demand = false, water_demand = false;
+        bool cold_weather = false, day_period_known = false, day_period = false;
+        bool scheduled_start_known = false, scheduled_start = false;
+        bool stage_mask_known = false;
+        byte heater_stage_mask = 0;
         bool heater_only_known = false, heater_only = false;
         bool alarm_stop_known = false, alarm_stop = false;
         float input_power = NAN;
@@ -28,11 +33,14 @@ public:
         float heating_cop = NAN, water_cop = NAN;
     };
 
+    // flags, when present, covers all four bytes 01:0013..0016.
     void status(const byte *bytes, uint32_t now, const byte *flags = nullptr) {
         // Fireplace mode can cause the very same stop profile as an alarm.
         // Require flags from this status reply for the diagnostic.
-        fireplace_known_ = flags != nullptr;
+        flags_known_ = flags != nullptr;
         fireplace_ = flags && (flags[1] & 4);
+        day_period_ = flags && (flags[0] & 4);
+        timer_flags_ = flags ? flags[3] : 0;
         // An interruption or changed status invalidates the previous pairing.
         if (!status_seen_ || now-status_time_ > MAX_AGE_MS ||
             std::memcmp(bytes, status_, sizeof(status_)) != 0)
@@ -40,6 +48,20 @@ public:
         std::memcpy(status_, bytes, sizeof(status_));
         status_time_ = now;
         status_seen_ = true;
+    }
+
+    void outputs(uint16_t word, uint32_t now) {
+        // The observed EX50 output word has high byte 30/31 and six low
+        // flags. Retain the physical bit positions for diagnostic display.
+        outputs_seen_ = (word & 0xfec0) == 0x3000;
+        output_time_ = now;
+        heater_stage_mask_ = word & 0x1e;
+    }
+
+    // The tested EX50 has the 6 kW heater. No estimate for unseen patterns.
+    static int ex50_stage_watts(byte mask) {
+        if ((mask & ~0x1e) || (mask >= 0x10 && mask < 0x16)) return -1;
+        return (mask & 0x0e) * 250 + ((mask & 0x10) ? 2500 : 0);
     }
 
     void power(uint16_t frequency, uint16_t output, uint16_t additional,
@@ -59,6 +81,8 @@ public:
     // alarm raise, otherwise zero. Negative means no fresh confirmed log.
     Result result(uint32_t now, int alarm_code = -1) const {
         Result r;
+        r.stage_mask_known = outputs_seen_ && now-output_time_ <= MAX_AGE_MS;
+        if (r.stage_mask_known) r.heater_stage_mask = heater_stage_mask_;
         r.status_known = status_seen_ && now-status_time_ <= MAX_AGE_MS;
         if (r.status_known) {
             std::memcpy(r.raw_status, status_, sizeof(status_));
@@ -70,6 +94,19 @@ public:
                 // Only 18/1A/1C/1E with trailer 16 were seen in defrost.
                 r.defrost = status_[4] == 0x16 && (status_[1] & 0xf9) == 0x18;
                 r.defrost_known = r.defrost || (status_[4] == 0x10 && non_defrost(status_[1]));
+                // Requests can coexist or persist while the compressor is
+                // stopped. They do not determine energy allocation.
+                r.demand_known = r.defrost_known;
+                r.heating_demand = status_[1] & 2;
+                r.water_demand = status_[1] & 4;
+                r.cold_weather = status_[0] & 0x10;
+                r.day_period_known = flags_known_;
+                r.day_period = day_period_;
+                // 0016:20 mirrors the 0017:01 boost bit. The additional
+                // 80 flag lasted only the first ten minutes of weekly boost.
+                r.scheduled_start_known = flags_known_ && !(timer_flags_ & ~0xa0) &&
+                    bool(timer_flags_ & 0x20) == bool(status_[0] & 1) && timer_flags_ != 0x80;
+                r.scheduled_start = r.scheduled_start_known && timer_flags_ == 0xa0;
             }
         }
         if (!power_seen_ || now-power_time_ > MAX_AGE_MS) return r;
@@ -87,7 +124,7 @@ public:
             r.heater_only_known = true;
             r.heater_only = stopped && additional_ > 0;
             if (stopped) r.activity = CZCMP_STOPPED;
-            if (r.status_known && fireplace_known_ && alarm_code >= 0) {
+            if (r.status_known && flags_known_ && alarm_code >= 0) {
                 const bool stop_profile = ((status_[0] == 0x28 && (status_[1] == 0x02 || status_[1] == 0x06)) ||
                                            (status_[0] == 0x38 && status_[1] == 0x02)) &&
                     !status_[2] && !status_[3] && status_[4] == 0x10;
@@ -182,5 +219,7 @@ private:
     uint16_t frequency_{}, output_{}, additional_{}, total_{}, input_{};
     uint32_t status_time_{}, power_time_{};
     bool status_seen_ = false, power_seen_ = false, paired_ = false;
-    bool fireplace_known_ = false, fireplace_ = false;
+    uint32_t output_time_{};
+    byte heater_stage_mask_{}, timer_flags_{};
+    bool flags_known_ = false, fireplace_ = false, day_period_ = false, outputs_seen_ = false;
 };
