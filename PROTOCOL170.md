@@ -398,6 +398,7 @@ remains readable when stale. Call `events_fresh()` for the live indication.
 | --- | --- |
 | 01 01 | High gas pressure, compared with two user-reported panel alarms |
 | 01 02 | Inverter alarm, compared with one user-reported panel alarm |
+| 01 12 | Probable filter reminder, consistent with the EX50 journal and the 2.50 filter test |
 | 01 xx | Other alarm raised, retain the type code |
 | 00 00, 02 xx, 03 xx | Other event, exact semantics unverified |
 
@@ -482,3 +483,27 @@ supplementary space heat. The value 1000 at 033a fits the 1.60 circulation
 pump setting (100%). Neither setting changed during these captures.
 Treat these as diagnostic readbacks only. They are unsuitable for inferring
 actual flow or switching equipment.
+
+### Countdown and outputs observed on the EX50
+
+The fireplace flag at 01:0014 bit 04 was set during one observed panel
+test. The countdown at 01:02c7 was positive on all eleven corresponding
+reads and decreased from 299 to 232 seconds. It returned to zero when the
+operator switched the mode off. Read the remaining seconds from the pump.
+Do not assume the timer is always configured for five minutes.
+
+Use `operating_170().stage_mask_known` before reading the other two low
+output bits from 01:0145. Bit 20 (`water_output`) selected the destination
+credited by the thermal counters in 16,644 informative intervals. Bit 01
+(`compressor_output`) agreed with compressor runtime in 87,490 intervals.
+Both checks require matching endpoint flags. These signals can differ
+from demand or momentary power around transitions. No electrical energy
+allocation is changed. The ESPHome repository includes a replay tool
+(`diagnostics_v170.py`, section `subcounter_evidence`) and the test method.
+
+Type 12 hex is a likely filter reminder. It was observed at noon in both
+June and September. The second occurrence was exactly 90 calendar days
+after a type 12 reset-like entry in June. The daily countdown in 00:0419
+also changed at noon. This agrees with the separate protocol 2.50 result.
+The label remains provisional until checked on this panel. It does not
+raise the compressor stop indication or change the old alarm masks.

@@ -52,6 +52,8 @@ inline void test_events() {
     assert(!log.newest() && !log.last_alarm() && !f.hp.events_fresh());
     f.ring[0] = 0;
     f.set(12, 1, 0x02); // split between the first and second reply
+    f.set(18, 1, 0x12);
+    f.set(19, 3, 0x12);
     f.set(25, 1, 0x01); // split between the second and third
     f.set(26, 2, 0x01);
     f.set(27, 3, 0x01);
@@ -67,6 +69,8 @@ inline void test_events() {
     assert(log.newest()->kind == 0 && log.newest(2)->kind == 3 && log.newest(3)->kind == 2);
     assert(log.newest(17)->minute == 12 && log.newest(17)->code == 2);
     assert(std::strcmp(log.newest(17)->alarm_name(), "Inverter alarm") == 0);
+    assert(std::strcmp(log.newest(11)->alarm_name(), "Filter change (probable)") == 0);
+    assert(!log.newest(10)->alarm_name());
     assert(log.last_alarm()->minute == 25 && log.last_alarm()->code == 1);
     assert(std::strcmp(log.last_alarm()->alarm_name(), "High gas pressure") == 0);
     assert(f.hp.events_fresh());
@@ -219,6 +223,12 @@ inline void test_alarm_stop() {
     f.round();
     assert(state().alarm_stop_known && !state().alarm_stop && state().heater_only);
     assert(f.hp.events_170().last_alarm()->code == 1);
+    // Same 2806 stop pattern and heater power, but a probable filter reminder
+    // cannot identify a compressor fault.
+    f.set(2, 1, 0x12); f.ring[0] = 3;
+    f.round(); f.round();
+    assert(f.hp.events_fresh() && f.hp.events_170().last_alarm()->code == 0x12);
+    assert(state().alarm_stop_known && !state().alarm_stop && state().heater_only);
     test_millis += ComfortzoneOperating170::MAX_AGE_MS + 1;
     assert(!state().heater_only_known && !state().alarm_stop_known && !state().defrost_known);
 }
