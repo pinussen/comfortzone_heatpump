@@ -1,0 +1,43 @@
+#pragma once
+#include "events_test.h"
+
+namespace v170_test {
+inline void test_diagnostics() {
+    Fixture f;
+    const auto &s = f.hp.comfortzone_status;
+    // 9.3°C outdoor, curve 5, 29.1°C selected, 23.9°C measured.
+    // 26.3°C curve contribution + 10 K capped room correction.
+    f.send(reply(1, 0x1f3, {0x6b,1,0,0,0,0,100,0}));
+    assert(s.calculated_flow_set == 363 && s.flow_room_correction == 100);
+    assert(s.flow_before_room_correction == 263);
+    f.send(reply(1, 0x1f9, {0xfc,0xff}));
+    assert(s.flow_room_correction == -4 && s.flow_before_room_correction == 263);
+    f.send(reply(1, 0x1f3, {0x5b,1,0,0,0,0,0xfc})); // truncated correction
+    assert(s.calculated_flow_set == 347 && s.flow_before_room_correction == 263);
+    f.send(reply(1, 0x1f3, {0x5b,1,0,0,0,0,0x22,0xfc})); // invalid
+    assert(s.flow_room_correction == -4 && s.flow_before_room_correction == 263);
+    f.send(reply(1, 0x1f3, {0x5b,1,0,0,0,0,0xfc,0xff}));
+    assert(s.flow_before_room_correction == 351);
+    f.send(reply(1, 0x2b4, {0xbc,2,0,0,0x08,7,0xb0,4}));
+    assert(s.hot_water_calculated_setting == 700);
+    assert(s.hot_water_runtime_remaining == 1800 && s.hot_water_pause_remaining == 1200);
+    // Captured EX50 panel heating frame.
+    f.send(frequency_cases[0].raw);
+    assert(s.hot_water_calculated_setting == 531 && s.fan_speed_duty == 609);
+    assert(s.condensing_temperature == 385 && s.condensing_pressure == 235);
+    assert(s.evaporator_pressure == 72 && s.pressure_ratio == 32);
+    assert(s.heating_frequency_request == 292 && s.hot_water_frequency_request == 0);
+    assert(s.compressor_frequency_request == 292);
+    assert(s.expansion_valve_calculated_setting == 245);
+    assert(s.expansion_valve_temperature_difference == 253);
+    f.send(reply(1, 0x341, {0x8c,0xff}));
+    assert(s.expansion_valve_temperature_difference == -116);
+    // Reject invalid or partial scalar reads. Fireplace duty may be zero.
+    f.send(reply(1, 0x2c3, {0xff,0xff}));
+    assert(s.fan_speed_duty == 609);
+    f.send(reply(1, 0x2c3, {0,0}));
+    assert(s.fan_speed_duty == 0);
+    f.send(reply(1, 0x2cd, {0xff,0xff,0,0,7}));
+    assert(s.condensing_pressure == 235 && s.evaporator_pressure == 72 && s.pressure_ratio == 32);
+}
+} // namespace v170_test

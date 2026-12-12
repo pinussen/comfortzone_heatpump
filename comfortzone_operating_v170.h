@@ -20,12 +20,19 @@ public:
         COMFORTZONE_MODE mode = CZMD_UNKNOWN;
         COMFORTZONE_COMPRESSOR_ACTIVITY activity = CZCMP_UNKNOWN;
         bool production_known = false;
+        bool defrost_known = false, defrost = false;
+        bool heater_only_known = false, heater_only = false;
+        bool alarm_stop_known = false, alarm_stop = false;
         float input_power = NAN;
         float heating_input = NAN, water_input = NAN;
         float heating_cop = NAN, water_cop = NAN;
     };
 
-    void status(const byte *bytes, uint32_t now) {
+    void status(const byte *bytes, uint32_t now, const byte *flags = nullptr) {
+        // Fireplace mode can cause the very same stop profile as an alarm.
+        // Require flags from this status reply for the diagnostic.
+        fireplace_known_ = flags != nullptr;
+        fireplace_ = flags && (flags[1] & 4);
         // An interruption or changed status invalidates the previous pairing.
         if (!status_seen_ || now-status_time_ > MAX_AGE_MS ||
             std::memcmp(bytes, status_, sizeof(status_)) != 0)
@@ -48,18 +55,51 @@ public:
                   (paired_ || now-status_time_ <= PAIR_WINDOW_MS);
     }
 
-    Result result(uint32_t now) const {
+    // alarm_code is the type of the newest journal event if it is an
+    // alarm raise, otherwise zero. Negative means no fresh confirmed log.
+    Result result(uint32_t now, int alarm_code = -1) const {
         Result r;
         r.status_known = status_seen_ && now-status_time_ <= MAX_AGE_MS;
-        if (r.status_known) std::memcpy(r.raw_status, status_, sizeof(status_));
+        if (r.status_known) {
+            std::memcpy(r.raw_status, status_, sizeof(status_));
+            // EX50 defrost cycle. The 3x ramp-down profile still
+            // produces heat and is distinct from the 1x/16 interval.
+            const bool known_group = status_[0] == 0x20 || status_[0] == 0x23 ||
+                status_[0] == 0x28 || status_[0] == 0x2b || status_[0] == 0x30 || status_[0] == 0x38;
+            if (known_group && !status_[2] && !status_[3]) {
+                // Only 18/1A/1C/1E with trailer 16 were seen in defrost.
+                r.defrost = status_[4] == 0x16 && (status_[1] & 0xf9) == 0x18;
+                r.defrost_known = r.defrost || (status_[4] == 0x10 && non_defrost(status_[1]));
+            }
+        }
         if (!power_seen_ || now-power_time_ > MAX_AGE_MS) return r;
         // Compressor input remains useful when its destination is unknown.
         // This excludes the separately reported electric heater.
         // Like the allocation, it must expire when complete power replies stop.
         if (input_ <= 32767) r.input_power = input_;
-        // A complete zero-power snapshot proves zero allocation, even when the
-        // operating mode is unknown (e.g. the observed defrost candidate 1E).
-        if (frequency_ == 0 && input_ == 0 && output_ == 0 && additional_ == 0 && total_ == 0) {
+        // Heater-only operation also occurs in normal defrost and water
+        // cycles. All five measurements must agree in a single reply.
+        const bool stopped = frequency_ == 0 && input_ == 0 && output_ == 0;
+        const bool running = frequency_ > 0 && frequency_ <= 32767 &&
+            input_ > 0 && input_ <= 32767 && output_ > 0 && output_ <= 32767;
+        if ((running || stopped) && total_ <= 32767 &&
+            static_cast<uint32_t>(output_) + additional_ == total_) {
+            r.heater_only_known = true;
+            r.heater_only = stopped && additional_ > 0;
+            if (stopped) r.activity = CZCMP_STOPPED;
+            if (r.status_known && fireplace_known_ && alarm_code >= 0) {
+                const bool stop_profile = ((status_[0] == 0x28 && (status_[1] == 0x02 || status_[1] == 0x06)) ||
+                                           (status_[0] == 0x38 && status_[1] == 0x02)) &&
+                    !status_[2] && !status_[3] && status_[4] == 0x10;
+                // A changed stop profile must acquire its own power sample.
+                const bool suspect = stop_profile && !fireplace_ &&
+                    (alarm_code == 0x01 || alarm_code == 0x02);
+                r.alarm_stop_known = !suspect || paired_;
+                r.alarm_stop = suspect && paired_ && stopped;
+            }
+        }
+        // A complete zero-power snapshot proves zero allocation even during defrost.
+        if (stopped && additional_ == 0 && total_ == 0) {
             r.activity = CZCMP_STOPPED;
             r.production_known = true;
             r.heating_input = r.water_input = 0;
@@ -94,11 +134,21 @@ public:
     }
 
 private:
+    static bool non_defrost(byte value) {
+        switch (value) {
+            case 0x02: case 0x06: case 0x08: case 0x0a: case 0x0c: case 0x0e:
+            case 0x28: case 0x2a: case 0x2c: case 0x2e: case 0x3a: case 0x3c:
+            case 0x3e: case 0xa8: case 0xaa: case 0xae: case 0xba: case 0xbe:
+                return true;
+            default: return false;
+        }
+    }
+
     COMFORTZONE_MODE profile_mode() const {
         // Observed 01:0017..001b profiles only. 2E is panel-confirmed water,
         // including after boost is switched off; it is not a 50/50 heat split.
         // 2C is supported by the older decoder and zero heating request in
-        // captured water cycles. AE/BE/1E remain unknown, including defrost.
+        // captured water cycles. Defrost has its own flag and no heat allocation.
         // Passive EX50 capture 2026-10-26/27: 1723 fresh 20/2A pairs have
         // positive heating-request frequency at 02D5, zero water request at
         // 02D7 and positive actual frequency/input/output. 20/08 pairs are
@@ -132,4 +182,5 @@ private:
     uint16_t frequency_{}, output_{}, additional_{}, total_{}, input_{};
     uint32_t status_time_{}, power_time_{};
     bool status_seen_ = false, power_seen_ = false, paired_ = false;
+    bool fireplace_known_ = false, fireplace_ = false;
 };

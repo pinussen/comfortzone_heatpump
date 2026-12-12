@@ -25,7 +25,7 @@ current CRC-valid reply from the configured pump are published. No partial-field
 cache is used. `Subscribable::has_value()` distinguishes missing from zero.
 Unverified mode bits are not borrowed from another protocol version.
 
-The 34 ordinary scalar fields are now defined in `registers_v170.json`.
+The 49 ordinary scalar fields are defined in `registers_v170.json`.
 `python3 tools/generate_registers.py` validates the schema and generates
 `comfortzone_registers_v170.h` and [REGISTERS-170.md](REGISTERS-170.md).
 Use `--check` to detect stale generated files. CI also checks the schema.
@@ -54,9 +54,8 @@ Heating register 00:02a6 has been written and read back at 32 C and 29.1 C.
 The user confirmed that the later 29.1 C value was deliberately selected in
 Home Assistant. It is not evidence of the pump reverting a setting.
 
-Extra-hot-water buttons can send the captured bit commands, but there is no
-verified 170 readback bit for the boost state. An ACK therefore does not publish
-a lasting boost state that would become stale after automatic expiry.
+Extra-hot-water buttons send the captured bit commands. The boost state
+comes from the low bit of 01:0017. An ACK alone cannot set this flag.
 
 Test with g++ and FastCRC c25258960e313a68237bf62db08770707955b82b:
 
@@ -348,3 +347,63 @@ right-integration; it is not an exact reconstruction of HA history.
 Regression tests require an initial close pair, preserve it over a power-only
 poll, reject delayed power after a changed status, and expire the association
 across silence. Existing totals are not backfilled by a firmware update.
+
+## EX50 event journal and operating diagnostics (2026-12-12)
+
+`events_170()` exposes the confirmed 30-slot history, newest first. Check
+`newest(age)` and `last_alarm()` for null. A returned pointer refers to the
+library's internal storage and can change on the next call to `process()`.
+The newest event and the latest alarm can be different. The dates use the
+pump's wall clock, including any clock errors. The next-write index determines
+order. It wrapped from 29 to 6 between two independent captures.
+
+Bank 03 starts at 0d15 with the index, then 30 records of 14 bytes and one
+trailing byte. Records contain day, month, year since 2000, hour, minute,
+second, event kind and type followed by six uninterpreted bytes. The assembler
+accepts CRC-checked reads from one pump to one recipient at 0d15, 0dc7, 0e79
+in order within 2 s. The first two blocks are 178 bytes each. Only the first
+66 bytes of the last block (66 or 178 bytes) belong to the journal. Records
+12 and 25 cross block boundaries. Two identical complete reads within 180 s
+are required before publication. Partial reads never refresh the age. History
+remains readable when stale. Call `events_fresh()` for the live indication.
+
+| Kind and type (hex) | Interpretation on the observed EX50 |
+| --- | --- |
+| 01 01 | High gas pressure, compared with two user-reported panel alarms |
+| 01 02 | Inverter alarm, compared with one user-reported panel alarm |
+| 01 xx | Other alarm raised, retain the type code |
+| 00 00, 02 xx, 03 xx | Other event, exact semantics unverified |
+
+`operating_170()` exposes independent values with validity flags.
+
+* `alarm_stop` is a suspected compressor stop. The newest confirmed entry
+  must be 01 01 or 01 02. Require status 2802000010, 3802000010 or 2806000010,
+  fireplace off in the same reply and paired zero compressor frequency, input
+  and output. A later journal entry supersedes the evidence. This diagnostic
+  cannot prove an alarm was cleared. The two existing mask fields stayed at
+  zero during the observed faults.
+* `heater_only` requires zero compressor frequency, input and output and
+  positive electric heat. Total thermal power must match compressor output
+  plus electric heat in the same complete reply. This also occurs in normal
+  operation. The electric heater can cycle during an alarm stop.
+* `defrost` recognizes the observed 18/1A/1C/1E status family with final byte
+  16, consistent with the panel snowflake, stopped compressor and subsequent
+  rise in exhaust temperature. Ramp-down is excluded. Production and power
+  allocation still follow the existing conservative rules.
+
+### Additional read-only fields
+
+On the observed Out & In installation, 01:01f3 equals the curve contribution
+plus signed 01:01f9. The latter matched twice the difference between selected
+and sensed room temperature, limited above at +10 K, in 141,104 replies.
+The lower limit is unknown. `flow_before_room_correction` is their difference
+when both valid fields occur together. Other settings and modes may differ.
+
+01:02b4 is the selected hot-water target. The two countdowns at 02b8/02ba
+can overlap and do not predict the completion time. 02c3 is fan duty. The
+02d5/02d7/02d9 requests can persist at zero actual frequency. The 02cb–02d1
+refrigerant values follow the older protocol layout. In 158,711 replies
+02d1 equalled floor(10 × 02cd / 02cf). Treat the inferred pressures as pump
+estimates. Sensor hardware and absolute calibration are unverified. The
+expansion-valve differential at 0341 tracks TE4 minus TE5. The 033d target
+interpretation relies on the older layout. These fields enable no new writes.
