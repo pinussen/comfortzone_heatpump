@@ -5,6 +5,21 @@ Its `CODE-REVIEW.md` and `PROTOKOLL-170.md` document field evidence, live tests,
 manual references and unresolved semantics. This repository owns the C++ sources;
 ESPHome vendors a committed snapshot with per-file hashes.
 
+### EX50 heater output counters
+
+The long bank 05 response includes four little-endian counters at offsets
+`0010`, `0014`, `0018`, `001c`. They appear to count rising edges of
+bank 01 output word `0145` bits `02`, `04`, `08`, `10` in that order.
+The short energy response at `002c` does not contain them. Seven independent
+captures yielded increases of 121, 37, 12 and 7. The stage word directly
+showed 111, 36, 12 and 7 activations. Including intermediate power readings
+raised that to 119, 36, 12 and 7. Two gaps account for the three unconfirmed
+increments. These candidates measure requested switching. Mechanical relay
+position, the high word on rollover and persistence after service are unverified.
+Keep them separate from kWh and compressor starts.
+
+### Asynchronous requests
+
 `begin_write(kind, value)` validates and stages one command. Call `process()` and
 `poll_write()` continuously; inspect `write_result()` / `last_message`. No blocking
 API callback or automatic retransmission is required. The legacy synchronous

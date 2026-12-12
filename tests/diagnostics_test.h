@@ -5,6 +5,18 @@ namespace v170_test {
 inline void test_diagnostics() {
     Fixture f;
     const auto &s = f.hp.comfortzone_status;
+    // Bank 05 long reply, four stage candidate counters preceding unrelated fields.
+    Bytes counters(64);
+    const byte observed[] = {0x0d,0x63,0,0, 0xba,0x30,0,0, 0xad,0x1c,0,0, 0xae,0x0c,0,0};
+    std::memcpy(counters.data()+0x10, observed, sizeof(observed));
+    f.send(reply(5, 0, counters));
+    assert(s.heater_stage_1_starts == 25357 && s.heater_stage_2_starts == 12474);
+    assert(s.heater_stage_3_starts == 7341 && s.heater_stage_4_starts == 3246);
+    f.send(reply(5, 0x10, {1,0,1,0, 0xff,0xff,0xff,0xff, 0,0,0}));
+    assert(s.heater_stage_1_starts == 65537 && s.heater_stage_2_starts == 12474);
+    assert(s.heater_stage_3_starts == 7341);
+    f.send(reply(5, 0x2c, Bytes(20))); // frequent short energy read
+    assert(s.heater_stage_1_starts == 65537 && s.heater_stage_4_starts == 3246);
     Bytes heating(0x33c - 0x320);
     heating[0x10] = 11;
     heating[0x1a] = 0xe8; heating[0x1b] = 3;
