@@ -6,6 +6,7 @@
 #include "operating_test.h"
 #include "panel_controls_test.h"
 #include "events_test.h"
+#include "circuit_test.h"
 #include "diagnostics_test.h"
 #ifdef TEST_ESPHOME_PROBE
 #include "../components/comfortzone/comfortzone_probe.h"
@@ -14,6 +15,7 @@
 int main(int argc, char **argv) {
   test_zero_byte_idle();
   test_operating();
+  v170_test::test_circuit_allocation();
   test_panel_controls();
   v170_test::test_events();
   v170_test::test_invalid_events();

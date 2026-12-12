@@ -507,3 +507,33 @@ after a type 12 reset-like entry in June. The daily countdown in 00:0419
 also changed at noon. This agrees with the separate protocol 2.50 result.
 The label remains provisional until checked on this panel. It does not
 raise the compressor stop indication or change the old alarm masks.
+
+### Optional EX50 compressor electricity allocation
+
+The library keeps the status-only behaviour by default. Call
+`hp.set_ex50_circuit_allocation(true)` to use the extra evidence from
+the tested EX50. This is a local reporting option and never writes a
+register. Call it with `false` to restore status-only reporting.
+
+On this machine the candidate circulation command (01:02c9, tenths of a
+percent) travels with the five power readings. A value of 550 matched
+the hot-water output and 1000 matched space heating during production.
+The third value, 300, was only seen with zero production. The command
+does not establish the physical flow or speed of a motor.
+
+* Require 00:033a = 1000, 00:033c = 300 and 00:03e8 = 550, each observed
+  within 90 seconds, before using that mapping. A changed setting revokes
+  the evidence until a new full power frame arrives. Missing settings or a
+  missing command leave the original profile classifier in charge.
+* Require positive frequency, compressor input and heat production, and
+  the exact sum of compressor heat and additional heat. A contradictory
+  paired production profile, a conflicting output bit within two seconds,
+  or an unexpected command with the validated settings gives
+  `Allocation::CONFLICT`. Both split powers and COPs are then unknown.
+* Only the electrical **compressor input** is assigned to one circuit.
+  Both split readings are zero for a coherent stopped compressor, even
+  with additional heat. Expire the entire power snapshot after 45 seconds.
+* `operating_170().allocation` distinguishes NONE, STOPPED, PROFILE,
+  CIRCUIT and CONFLICT. `circuit_command` uses NO_COMMAND for missing or
+  out-of-range data. Demand and production flags keep their own rules.
+  A circuit indication alone never establishes a COP, alarm or operating mode.
