@@ -3,6 +3,44 @@
 
 namespace v170_test {
 inline void test_diagnostics() {
+    {
+        ComfortzoneOperating170 m;
+        const byte defrost[] = {0x28,0x1a,0,0,0x16}, water[] = {0x28,0x2e,0,0,0x10};
+        const byte idle[] = {0x28,0x08,0,0,0x10};
+        m.power(0,0,500,500,0,100);
+        m.outputs(0x3002,200);
+        assert(m.result(200).heater_destination == CZMD_UNKNOWN);
+        m.status(defrost,300);
+        assert(m.result(300).heater_destination == CZMD_ROOM_HEATING);
+        assert(m.result(300).heater_only && m.result(300).defrost);
+        m.outputs(0x3002,8000);
+        assert(m.result(8000).heater_destination == CZMD_ROOM_HEATING);
+        m.outputs(0x3022,8100);
+        assert(m.result(8100).heater_destination == CZMD_UNKNOWN);
+        m.status(water,8200);
+        assert(m.result(8200).heater_destination == CZMD_UNKNOWN);
+        m.power(300,2376,500,2876,1131,8300);
+        assert(m.result(8300).heater_destination == CZMD_HOT_WATER);
+        assert(std::isnan(m.result(8300).water_input)); // no accounting change
+        m.power(300,2376,500,2876,1131,28000);
+        m.outputs(0x3022,37000);
+        m.status(water,45000);
+        assert(m.result(53400).heater_destination == CZMD_UNKNOWN); // expired triplet
+        m.status(defrost,60000);
+        m.outputs(0x3022,60001);
+        m.power(0,0,500,500,0,60002);
+        assert(m.result(60002).heater_destination == CZMD_UNKNOWN); // conflicting water flag
+        m.outputs(0x3004,60003);
+        assert(m.result(60003).heater_destination == CZMD_UNKNOWN); // 1 kW vs 500 W
+        m.outputs(0x3002,60004);
+        m.status(idle,60005);
+        assert(m.result(60005).heater_destination == CZMD_UNKNOWN);
+        m.power(0,0,0,0,0,60006);
+        assert(m.result(60006).heater_destination == CZMD_UNKNOWN);
+        m.outputs(0x3000,60007);
+        assert(m.result(60007).heater_destination == CZMD_IDLE);
+        assert(m.result(110000).heater_destination == CZMD_UNKNOWN);
+    }
     Fixture f;
     const auto &s = f.hp.comfortzone_status;
     // Bank 05 long reply, four stage candidate counters preceding unrelated fields.

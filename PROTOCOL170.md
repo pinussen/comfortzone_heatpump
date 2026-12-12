@@ -18,6 +18,18 @@ increments. These candidates measure requested switching. Mechanical relay
 position, the high word on rollover and persistence after service are unverified.
 Keep them separate from kWh and compressor starts.
 
+The optional EX50 heater destination estimate compares the same word's
+bit `0x20` with the hot water request and the reported heater watts. It
+requires all three replies within two seconds, a coherent power snapshot
+and a recognized 6 kW stage combination. When both demands are set, agreement
+on the water output takes priority. Stale or conflicting signals yield
+`CZMD_UNKNOWN`. `CZMD_IDLE` denotes zero heater power here, independent of
+compressor activity. In seven EX50 captures 4,470 active heater observations
+with nearby status and output readings agreed on the water bit. The pump's
+own water heat counter also followed that bit across sustained intervals.
+This is a diagnostic estimate of the selected circuit. It does not report
+the physical valve position and never changes the energy allocation.
+
 ### Asynchronous requests
 
 `begin_write(kind, value)` validates and stages one command. Call `process()` and
