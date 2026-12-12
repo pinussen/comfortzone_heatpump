@@ -10,7 +10,10 @@ integer units and sentinels; presentation divides by the stated divisor.
 | --- | --- | --- | --- | --- | --- | --- |
 | 00:02a5 | heating_curve | u8 | 1 |  | [1, 10] | capture |
 | 00:02a6 | room_heating_setting | u16 | 10 | °C | [100, 500] | panel |
+| 00:0330 | cw_heater_allowed | i16 | 10 | K | [-200, 50] | capture |
+| 00:033a | circulation_pump_setting | i16 | 10 | % | [0, 1000] | inherited |
 | 00:0373 | hot_water_setting | u16 | 10 | °C | [0, 1000] | panel |
+| 00:0375 | hot_water_hysteresis | i16 | 10 | K | [0, 300] | capture |
 | 00:03fa | fan_speed | u8 | 1 |  | [1, 3] | capture |
 | 00:03d2 | hot_water_max_runtime | u8 | 1 | min | type range | inherited |
 | 00:03d3 | hot_water_pause_time | u8 | 1 | min | type range | inherited |
@@ -19,7 +22,11 @@ integer units and sentinels; presentation divides by the stated divisor.
 | 00:03ec | hot_water_extra_setting | i16 | 10 | °C | type range | inherited |
 | 00:03ee | hot_water_extra_time | u16 | 1 | min | type range | inherited |
 | 00:03fb | normal_fan_speed | u16 | 10 | % | type range | inherited |
+| 00:03fd | fan_low_adjustment | i16 | 10 | % | [-1000, 0] | capture |
+| 00:03ff | fan_boost_adjustment | i16 | 10 | % | [0, 1000] | inherited |
 | 00:0419 | fan_time_to_filter_change | u16 | 1 | days | type range | inherited |
+| 00:0421 | heating_compressor_min_frequency | i16 | 10 | Hz | [0, 2000] | capture |
+| 00:0423 | heating_compressor_max_frequency | i16 | 10 | Hz | [0, 2000] | capture |
 | 01:0032 | sensors_te0_outdoor_temp | i16 | 10 | °C | type range | inherited |
 | 01:0034 | sensors_te1_flow_water | i16 | 10 | °C | type range | inherited |
 | 01:0036 | sensors_te2_return_water | i16 | 10 | °C | type range | inherited |

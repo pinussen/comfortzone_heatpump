@@ -50,6 +50,46 @@
       ]
     },
     {
+      "id": "cw_heater_allowed",
+      "bank": 0,
+      "address": "0330",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "K",
+      "access": "read",
+      "binding": "cw_heater_allowed",
+      "offline_name": "cw_heater_allowed_candidate_k",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate signed offset within the heating block. One panel observation matched +1.1 K. No independent setting change."
+      },
+      "raw_bounds": [
+        -200,
+        50
+      ]
+    },
+    {
+      "id": "circulation_pump_setting",
+      "bank": 0,
+      "address": "033a",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "%",
+      "access": "read",
+      "binding": "circulation_pump_setting",
+      "offline_name": "circulation_pump_setting_candidate_percent",
+      "evidence": {
+        "level": "inherited",
+        "reference": "PROTOCOL170.md",
+        "note": "Candidate at the 1.60 CW pump position relative to the aligned heating block. Static 100.0 percent, no speed feedback."
+      },
+      "raw_bounds": [
+        0,
+        1000
+      ]
+    },
+    {
       "id": "hot_water_setting",
       "bank": 0,
       "address": "0373",
@@ -67,6 +107,26 @@
       "raw_bounds": [
         0,
         1000
+      ]
+    },
+    {
+      "id": "hot_water_hysteresis",
+      "bank": 0,
+      "address": "0375",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "K",
+      "access": "read",
+      "binding": "hot_water_hysteresis",
+      "offline_name": "hot_water_hysteresis_k",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Matches the 1.60 and 2.50 layouts after the water setpoint. Repeated starts at 51.6 C with a 53.1 C setpoint."
+      },
+      "raw_bounds": [
+        0,
+        300
       ]
     },
     {
@@ -202,6 +262,46 @@
       }
     },
     {
+      "id": "fan_low_adjustment",
+      "bank": 0,
+      "address": "03fd",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "%",
+      "access": "read",
+      "binding": "fan_low_adjustment",
+      "offline_name": "fan_low_adjustment_percent",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Signed adjustment after normal fan duty as in 1.60. Observed 87.0 percent reduced by 30 percent to 60.9 percent."
+      },
+      "raw_bounds": [
+        -1000,
+        0
+      ]
+    },
+    {
+      "id": "fan_boost_adjustment",
+      "bank": 0,
+      "address": "03ff",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "%",
+      "access": "read",
+      "binding": "fan_boost_adjustment",
+      "offline_name": "fan_boost_adjustment_percent",
+      "evidence": {
+        "level": "inherited",
+        "reference": "PROTOCOL170.md",
+        "note": "Signed adjustment in 1.60 after the low fan adjustment. The high fan limit is unverified."
+      },
+      "raw_bounds": [
+        0,
+        1000
+      ]
+    },
+    {
       "id": "fan_time_to_filter_change",
       "bank": 0,
       "address": "0419",
@@ -216,6 +316,46 @@
         "reference": "PROTOCOL170.md",
         "note": "Existing protocol-170 range mapping; see PROTOCOL170.md."
       }
+    },
+    {
+      "id": "heating_compressor_min_frequency",
+      "bank": 0,
+      "address": "0421",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "Hz",
+      "access": "read",
+      "binding": "heating_compressor_min_frequency",
+      "offline_name": "heating_min_frequency_hz",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Observed minimum positive heating request 25.0 Hz matches the 1.60 settings layout relative to the filter countdown."
+      },
+      "raw_bounds": [
+        0,
+        2000
+      ]
+    },
+    {
+      "id": "heating_compressor_max_frequency",
+      "bank": 0,
+      "address": "0423",
+      "type": "i16",
+      "divisor": 10,
+      "unit": "Hz",
+      "access": "read",
+      "binding": "heating_compressor_max_frequency",
+      "offline_name": "heating_max_frequency_hz",
+      "evidence": {
+        "level": "capture",
+        "reference": "PROTOCOL170.md",
+        "note": "Observed maximum heating request 82.0 Hz matches the 1.60 settings layout relative to the filter countdown."
+      },
+      "raw_bounds": [
+        0,
+        2000
+      ]
     },
     {
       "id": "sensors_te0_outdoor_temp",

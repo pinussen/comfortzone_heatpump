@@ -25,7 +25,7 @@ current CRC-valid reply from the configured pump are published. No partial-field
 cache is used. `Subscribable::has_value()` distinguishes missing from zero.
 Unverified mode bits are not borrowed from another protocol version.
 
-The 52 ordinary scalar fields are defined in `registers_v170.json`.
+The 59 ordinary scalar fields are defined in `registers_v170.json`.
 `python3 tools/generate_registers.py` validates the schema and generates
 `comfortzone_registers_v170.h` and [REGISTERS-170.md](REGISTERS-170.md).
 Use `--check` to detect stale generated files. CI also checks the schema.
@@ -429,3 +429,29 @@ power expire separately after 45 seconds.
   allowed both to reach zero. Other conditions can still delay a start.
   The 3000 s run timer at 01:032f is experimental. It does not establish
   the time until defrost.
+
+### Water demand and settings alignment
+
+`water_compressor_request` uses byte 0017 bit 08 together with **both**
+bits 04 and 08 of byte 0018. It agreed with positive 02d7 on all 125,100
+status and power pairs less than two seconds apart (5,160 positive).
+Check `demand_known` first. The request can persist in defrost. With water
+demand and bit 08 of 0017 clear, the heater supplied power on all 572
+matched samples. Two weekly boosts cleared that bit around 53 °C and it
+returned near 43 °C. These observations do not establish its exact trigger.
+
+Bank 00 water hysteresis at 0375 is 1.5 K, consistent with demand often
+starting at 51.6 °C for 53.1 °C selected. The two fan adjustments at
+03fd/03ff follow the normal duty at 03fb. Low reduced 87% to 60.9%.
+After the filter countdown, 0421/0423 match the observed request limits
+for space heating (25/82 Hz). These follow the relative 1.60 layout.
+
+The heating block at 0320 aligns with the holiday settings, eight step
+temperatures at 0355 and eight corresponding durations at 0365 of the
+older layout. Two fields are **candidates**. The signed value 11 at 0330
+matches one panel observation of CW heater allowed (+1.1 K). The 2018 EX50
+G2 manual section 2.4 describes this as a room setpoint offset for allowing
+supplementary space heat. The value 1000 at 033a fits the 1.60 circulation
+pump setting (100%). Neither setting changed during these captures.
+Treat these as diagnostic readbacks only. They are unsuitable for inferring
+actual flow or switching equipment.

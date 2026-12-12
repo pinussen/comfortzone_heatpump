@@ -77,6 +77,13 @@ typedef struct
 	Subscribable<int16_t> hot_water_compressor_min_frequency;
 	Subscribable<int16_t> hot_water_compressor_max_frequency;
 #if HP_PROTOCOL == HP_PROTOCOL_1_7
+	Subscribable<int16_t> cw_heater_allowed;  // K * 10
+	Subscribable<int16_t> circulation_pump_setting;  // % * 10
+	Subscribable<int16_t> hot_water_hysteresis;  // K * 10
+	Subscribable<int16_t> fan_low_adjustment;  // % * 10
+	Subscribable<int16_t> fan_boost_adjustment;  // % * 10
+	Subscribable<int16_t> heating_compressor_min_frequency;  // Hz * 10
+	Subscribable<int16_t> heating_compressor_max_frequency;  // Hz * 10
 	Subscribable<int16_t> flow_room_correction;       // K * 10
 	Subscribable<int16_t> flow_before_room_correction; // °C * 10
 	Subscribable<int16_t> hot_water_runtime_remaining; // seconds

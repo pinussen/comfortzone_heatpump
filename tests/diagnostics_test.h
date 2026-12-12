@@ -5,6 +5,21 @@ namespace v170_test {
 inline void test_diagnostics() {
     Fixture f;
     const auto &s = f.hp.comfortzone_status;
+    Bytes heating(0x33c - 0x320);
+    heating[0x10] = 11;
+    heating[0x1a] = 0xe8; heating[0x1b] = 3;
+    f.send(reply(0, 0x320, heating));
+    assert(s.cw_heater_allowed == 11 && s.circulation_pump_setting == 1000);
+    f.send(reply(0, 0x330, {0xf6,0xff}));
+    assert(s.cw_heater_allowed == -10);
+    f.send(reply(0, 0x330, {0xff,0x7f}));
+    assert(s.cw_heater_allowed == -10);
+    f.send(reply(0, 0x373, {0x13,2,15,0}));
+    assert(s.hot_water_setting == 531 && s.hot_water_hysteresis == 15);
+    f.send(reply(0, 0x3fb, {0x66,3,0xd4,0xfe,0x2c,1}));
+    assert(s.normal_fan_speed == 870 && s.fan_low_adjustment == -300 && s.fan_boost_adjustment == 300);
+    f.send(reply(0, 0x421, {250,0,0x34,3}));
+    assert(s.heating_compressor_min_frequency == 250 && s.heating_compressor_max_frequency == 820);
     // 9.3°C outdoor, curve 5, 29.1°C selected, 23.9°C measured.
     // 26.3°C curve contribution + 10 K capped room correction.
     f.send(reply(1, 0x1f3, {0x6b,1,0,0,0,0,100,0}));
@@ -65,13 +80,18 @@ inline void test_diagnostics() {
     f.send(reply(1, 0x13, {0x40,0,0,0xa0,0x2b,0x2e,0,0,0x10}));
     assert(state().scheduled_start_known && state().scheduled_start);
     assert(!state().day_period && !state().cold_weather && state().heating_demand && state().water_demand);
+    assert(state().water_compressor_request);
     f.send(reply(1, 0x13, {0x40,0,0,0x20,0x23,0x0e,0,0,0x10}));
     assert(state().scheduled_start_known && !state().scheduled_start && s.extra_hot_water_setting);
+    assert(state().water_demand && !state().water_compressor_request);
+    f.send(reply(1, 0x17, {0x28,0x06,0,0,0x10}));
+    assert(state().water_demand && !state().water_compressor_request);
     f.send(reply(1, 0x13, {0x40,0,0,0xa0,0x28,0x2c,0,0,0x10}));
     assert(!state().scheduled_start_known);
     f.send(reply(1, 0x17, {0x28,0x2c,0,0,0x10}));
     assert(!state().scheduled_start_known && !state().day_period_known);
     assert(state().demand_known && !state().heating_demand && state().water_demand);
+    assert(state().water_compressor_request);
     test_millis += ComfortzoneOperating170::MAX_AGE_MS + 1;
     assert(!state().stage_mask_known && !state().demand_known);
 }

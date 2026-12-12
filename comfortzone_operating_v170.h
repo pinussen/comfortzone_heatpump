@@ -22,6 +22,7 @@ public:
         bool production_known = false;
         bool defrost_known = false, defrost = false;
         bool demand_known = false, heating_demand = false, water_demand = false;
+        bool water_compressor_request = false;
         bool cold_weather = false, day_period_known = false, day_period = false;
         bool scheduled_start_known = false, scheduled_start = false;
         bool stage_mask_known = false;
@@ -99,6 +100,9 @@ public:
                 r.demand_known = r.defrost_known;
                 r.heating_demand = status_[1] & 2;
                 r.water_demand = status_[1] & 4;
+                // Equivalent to a positive 02d7 in all paired EX50 samples,
+                // even during defrost. Do not equate this with output.
+                r.water_compressor_request = (status_[0] & 8) && (status_[1] & 0x0c) == 0x0c;
                 r.cold_weather = status_[0] & 0x10;
                 r.day_period_known = flags_known_;
                 r.day_period = day_period_;
@@ -189,8 +193,8 @@ private:
         // Passive EX50 capture 2026-10-26/27: 1723 fresh 20/2A pairs have
         // positive heating-request frequency at 02D5, zero water request at
         // 02D7 and positive actual frequency/input/output. 20/08 pairs are
-        // all zero. Accept these two observed profiles only; the meaning of
-        // first-byte bit 08 is still unknown (not a compressor-running bit).
+        // all zero. First-byte bit 08 participates in water requests.
+        // It cannot on its own establish compressor activity.
         if (status_[2] != 0 || status_[3] != 0 || status_[4] != 0x10) return CZMD_UNKNOWN;
         // Cold-weather EX50 observations: 38/2A had positive heating requests
         // only; 38/2E coincided with increases in the tank energy counter.
