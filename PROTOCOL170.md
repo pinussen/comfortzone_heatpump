@@ -545,3 +545,24 @@ does not establish the physical flow or speed of a motor.
   CIRCUIT and CONFLICT. `circuit_command` uses NO_COMMAND for missing or
   out-of-range data. Demand and production flags keep their own rules.
   A circuit indication alone never establishes a COP, alarm or operating mode.
+
+### EX50 defrost countdown (2026-12-14)
+
+The read-only operating result combines the status and TE3/TE7 temperatures
+from one reply with the power, run timer, 0339 and 033b from another.
+The two adjacent U16 LE values require a complete four-byte block. They
+are interpreted together and expire with the operating data. See the
+companion repository's defrost_v170.py for the interval comparisons.
+
+During confirmed defrost, 0339 stays near 30000 / TE3 (raw tenths) before
+counting down. Report remaining seconds only at 1–110 with TE7 at or above
+a consistent threshold, a stopped compressor, and a fresh status pair.
+The estimated endpoint is the end of the status interval. Restart can differ.
+033b normally follows floor(2 × TE3 / 5). While TE7 is nonpositive it usually
+reads 999. In that case the estimate uses TE3 only within 23.6–25.2 °C.
+Neither number is a writable setting.
+
+The ramp_down phase requires 3A/3C/3E, a running compressor, a zero 032f
+and an initial 0339 between 118 and 127. Some short transitions are missed.
+It does not set the defrost flag or change compressor allocation. Heater
+watts during defrost are a subset of reported additional power.
